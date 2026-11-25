@@ -1,0 +1,14 @@
+services:
+
+  # Message queue backend
+  valkey:
+    image: valkey/valkey:latest
+    container_name: scalable_rag_valkey
+    ports:
+      - "6379:6379"
+
+  
+
+# Persistent storage for Qdrant
+volumes:
+  qdrant_storage:

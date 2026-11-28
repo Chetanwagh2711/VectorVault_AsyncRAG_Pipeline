@@ -6,7 +6,6 @@ Run: streamlit run frontend/streamlit_app.py
 
 import html
 import math
-import time
 import requests
 import streamlit as st
 
@@ -29,8 +28,7 @@ st.set_page_config(
 try:
     API_BASE_URL = st.secrets["API_BASE_URL"].rstrip("/")
     API_SECRET = st.secrets["API_SECRET"]
-
-except (KeyError, FileNotFoundError):
+except Exception:
     API_BASE_URL = ""
     API_SECRET = ""
 
@@ -39,7 +37,6 @@ def get_api_headers():
     """Return authentication headers for backend requests."""
     if not API_SECRET:
         raise RuntimeError("API_SECRET is missing from Streamlit Secrets.")
-
     return {"X-API-Key": API_SECRET}
 
 
@@ -134,50 +131,22 @@ html, body, .stApp, [class*="css"] {{
         radial-gradient(circle at 88% 8%, rgba(181,137,28,0.07), transparent 38%) !important;
 }}
 
+/* Hide deploy/menu clutter WITHOUT hiding the sidebar toggle */
 #MainMenu, footer, .stDeployButton,
-[data-testid="stToolbar"],
+[data-testid="stToolbarActions"],
 [data-testid="stDecoration"] {{
     display: none !important;
 }}
 
-/* FIX: Keep Streamlit header tall enough for sidebar controls. */
-
 header[data-testid="stHeader"] {{
-    background: rgba(8, 9, 13, 0.96) !important;
-    height: 3.5rem !important;
-    min-height: 3.5rem !important;
-    visibility: visible !important;
-    display: flex !important;
-    opacity: 1 !important;
-    z-index: 999999 !important;
+    background: transparent !important;
 }}
 
-/* FIX: Keep sidebar expand/collapse controls visible. */
-
-button[data-testid="stSidebarCollapseButton"],
-button[data-testid="stSidebarExpandButton"],
-[data-testid="stSidebarCollapsedControl"] {{
-    display: flex !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    pointer-events: auto !important;
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stSidebarCollapsedControl"] svg {{
     color: #E2B93B !important;
-    z-index: 999999 !important;
-}}
-
-[data-testid="stSidebarCollapsedControl"] button {{
-    visibility: visible !important;
-    opacity: 1 !important;
-    color: #E2B93B !important;
-    background: #0C0E14 !important;
-    border: 1px solid rgba(226,185,59,0.35) !important;
-    border-radius: 8px !important;
-}}
-
-header[data-testid="stHeader"] button {{
-    color: #E2B93B !important;
-    visibility: visible !important;
-    opacity: 1 !important;
+    fill: #E2B93B !important;
 }}
 
 .block-container {{
@@ -241,7 +210,8 @@ section[data-testid="stSidebar"] .stButton > button:hover {{
     border-color: var(--border-subtle) !important;
 }}
 
-section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+section[data-testid="stSidebar"] .stButton > button[kind="primary"],
+section[data-testid="stSidebar"] .stButton > button[data-testid="stBaseButton-primary"] {{
     background: linear-gradient(90deg, rgba(226,185,59,0.2), rgba(181,137,28,0.1)) !important;
     color: var(--gold-light) !important;
     border: 1px solid var(--border-strong) !important;
@@ -486,7 +456,8 @@ section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
     color: var(--gold-light) !important;
 }}
 
-.stMain .stButton > button[kind="primary"] {{
+.stMain .stButton > button[kind="primary"],
+.stMain .stButton > button[data-testid="stBaseButton-primary"] {{
     background: linear-gradient(135deg,#F6E299,#E2B93B,#B5891C) !important;
     border: none !important;
     color: #08090D !important;
@@ -633,6 +604,7 @@ VECTORVAULT_LOGO = (
 # BACKEND API FUNCTIONS
 # =============================================================================
 
+@st.cache_data(ttl=15)
 def check_backend_health():
     try:
         if not API_BASE_URL or not API_SECRET:
@@ -641,7 +613,7 @@ def check_backend_health():
         res = requests.get(
             f"{API_BASE_URL}/health",
             headers=get_api_headers(),
-            timeout=10
+            timeout=10,
         )
         res.raise_for_status()
         return True, None
@@ -658,7 +630,7 @@ def fetch_documents():
         res = requests.get(
             f"{API_BASE_URL}/documents",
             headers=get_api_headers(),
-            timeout=10
+            timeout=10,
         )
         res.raise_for_status()
         return res.json().get("documents", []), None
@@ -681,7 +653,7 @@ def upload_single_document(uploaded_file):
             f"{API_BASE_URL}/upload",
             files=files,
             headers=get_api_headers(),
-            timeout=60
+            timeout=60,
         )
 
         if res.ok:
@@ -699,16 +671,15 @@ def ask_rag_question(question):
             f"{API_BASE_URL}/ask",
             json={"question": question},
             headers=get_api_headers(),
-            timeout=90
+            timeout=90,
         )
         res.raise_for_status()
-
         data = res.json()
 
         return (
             data.get("answer", "No answer returned."),
             data.get("sources") or [],
-            None
+            None,
         )
 
     except (requests.RequestException, RuntimeError) as err:
@@ -722,10 +693,10 @@ def evaluate_rag(question, reference_answer):
             f"{API_BASE_URL}/evaluate",
             json={
                 "question": question,
-                "reference_answer": reference_answer
+                "reference_answer": reference_answer,
             },
             headers=get_api_headers(),
-            timeout=300
+            timeout=300,
         )
         res.raise_for_status()
         return res.json(), None
@@ -751,17 +722,15 @@ def get_status_counts(documents):
         "processing": 0,
         "queued": 0,
         "failed": 0,
-        "chunks": 0
+        "chunks": 0,
     }
 
     for doc in documents:
         status = str(doc.get("status", "")).lower()
-
         if status in counts:
             counts[status] += 1
 
         chunks = doc.get("total_chunks")
-
         if isinstance(chunks, (int, float)):
             counts["chunks"] += int(chunks)
 
@@ -771,14 +740,12 @@ def get_status_counts(documents):
 
 def status_badge(status):
     s = str(status or "unknown").upper()
-
     css_map = {
         "COMPLETED": "badge-completed",
         "PROCESSING": "badge-processing",
         "QUEUED": "badge-queued",
         "FAILED": "badge-failed",
     }
-
     return (
         f'<span class="badge {css_map.get(s, "badge-queued")}">'
         f'{html.escape(s)}</span>'
@@ -791,16 +758,13 @@ def build_documents_table(documents, show_sections=False):
     for doc in documents:
         name = html.escape(str(doc.get("filename", "Untitled")))
         ftype = html.escape(str(doc.get("file_type", "-")).upper())
-
         date_str = html.escape(
             str(doc.get("uploaded_at", "-"))[:19].replace("T", " ")
         )
-
         status_raw = str(doc.get("status", "unknown"))
         badge = status_badge(status_raw)
 
         err_msg = doc.get("error_message")
-
         err_html = (
             f'<div style="color:#F87171;font-size:0.74rem;margin-top:3px;">'
             f'{html.escape(str(err_msg))}</div>'
@@ -809,26 +773,11 @@ def build_documents_table(documents, show_sections=False):
         )
 
         sections = doc.get("total_sections")
-
-        sec_str = (
-            str(int(sections))
-            if isinstance(sections, (int, float))
-            else "-"
-        )
-
-        sec_cell = (
-            f"<td class='mono'>{sec_str}</td>"
-            if show_sections
-            else ""
-        )
+        sec_str = str(int(sections)) if isinstance(sections, (int, float)) else "-"
+        sec_cell = f"<td class='mono'>{sec_str}</td>" if show_sections else ""
 
         chunks = doc.get("total_chunks")
-
-        chunks_str = (
-            str(int(chunks))
-            if isinstance(chunks, (int, float))
-            else "-"
-        )
+        chunks_str = str(int(chunks)) if isinstance(chunks, (int, float)) else "-"
 
         rows.append(
             f"<tr><td>{name}{err_html}</td>"
@@ -856,14 +805,12 @@ def render_sources(sources, label="View Sources"):
 
     with st.expander(f"{label} ({len(sources)})", expanded=False):
         for idx, src in enumerate(sources, start=1):
-
             if isinstance(src, dict):
                 meta = (
                     src.get("metadata")
                     if isinstance(src.get("metadata"), dict)
                     else {}
                 )
-
                 filename = (
                     src.get("file")
                     or src.get("filename")
@@ -871,13 +818,11 @@ def render_sources(sources, label="View Sources"):
                     or meta.get("filename")
                     or f"Source {idx}"
                 )
-
                 page = (
                     src.get("page")
                     if src.get("page") is not None
                     else src.get("page_number", meta.get("page"))
                 )
-
                 page_txt = f" · Page {page}" if page is not None else ""
 
                 render_html(
@@ -891,7 +836,6 @@ def render_sources(sources, label="View Sources"):
 
                 if src.get("content"):
                     st.write(src["content"])
-
             else:
                 render_html(
                     f"""
@@ -910,7 +854,6 @@ def render_sources(sources, label="View Sources"):
 backend_online, backend_error = check_backend_health()
 
 with st.sidebar:
-
     render_html(
         f"""
         <div class="brand-wrap">
@@ -929,32 +872,18 @@ with st.sidebar:
         """
     )
 
-    for page_name in [
-        "Overview",
-        "Knowledge Base",
-        "AI Assistant",
-        "Evaluation"
-    ]:
-
-        btn_type = (
-            "primary"
-            if st.session_state.page == page_name
-            else "secondary"
-        )
-
+    for page_name in ["Overview", "Knowledge Base", "AI Assistant", "Evaluation"]:
+        btn_type = "primary" if st.session_state.page == page_name else "secondary"
         if st.button(
             page_name,
             key=f"nav_{page_name}",
             type=btn_type,
-            use_container_width=True
+            use_container_width=True,
         ):
             st.session_state.page = page_name
             st.rerun()
 
-    st.markdown(
-        "<div style='height:1.5rem;'></div>",
-        unsafe_allow_html=True
-    )
+    st.markdown("<div style='height:1.5rem;'></div>", unsafe_allow_html=True)
 
     dot_color = "#34D399" if backend_online else "#F87171"
     status_label = "Connected" if backend_online else "Offline"
@@ -970,7 +899,7 @@ with st.sidebar:
                         color:{dot_color};">
                 ● {status_label}
             </div>
-            <div class="mono" style="font-size:0.74rem;margin-top:4px;">
+            <div class="mono" style="font-size:0.74rem;margin-top:4px;word-break:break-all;">
                 {html.escape(API_BASE_URL)}
             </div>
         </div>
@@ -983,7 +912,6 @@ with st.sidebar:
 # =============================================================================
 
 def render_overview():
-
     render_html(
         f"""
         <div style="display:flex;align-items:center;gap:14px;">
@@ -1005,17 +933,11 @@ def render_overview():
     if not backend_online:
         st.error(backend_error)
 
-    documents, err = (
-        fetch_documents()
-        if backend_online
-        else ([], None)
-    )
-
+    documents, err = fetch_documents() if backend_online else ([], None)
     if err:
         st.warning(err)
 
     stats = get_status_counts(documents)
-
     c1, c2, c3, c4 = st.columns(4)
 
     cards = [
@@ -1037,32 +959,20 @@ def render_overview():
                 """
             )
 
-    st.markdown(
-        "<div style='height:1.25rem;'></div>",
-        unsafe_allow_html=True
-    )
-
+    st.markdown("<div style='height:1.25rem;'></div>", unsafe_allow_html=True)
     left, right = st.columns([2, 1], gap="medium")
 
     with left:
-        render_html(
-            '<div class="panel-title">Recent Uploaded Documents</div>'
-        )
-
+        render_html('<div class="panel-title">Recent Uploaded Documents</div>')
         if documents:
             recent = sorted(
                 documents,
                 key=lambda d: str(d.get("uploaded_at", "")),
-                reverse=True
+                reverse=True,
             )[:6]
-
             render_html(build_documents_table(recent))
-
         else:
-            st.info(
-                "No documents uploaded yet. "
-                "Open Knowledge Base to ingest files."
-            )
+            st.info("No documents uploaded yet. Open Knowledge Base to ingest files.")
 
     with right:
         render_html(
@@ -1074,35 +984,26 @@ def render_overview():
                             padding:9px 0;
                             border-bottom:1px solid rgba(226,185,59,0.12);">
                     <span>Completed</span>
-                    <span class="mono" style="color:#34D399;">
-                        {stats["completed"]}
-                    </span>
+                    <span class="mono" style="color:#34D399;">{stats["completed"]}</span>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;
                             padding:9px 0;
                             border-bottom:1px solid rgba(226,185,59,0.12);">
                     <span>Processing</span>
-                    <span class="mono" style="color:#38BDF8;">
-                        {stats["processing"]}
-                    </span>
+                    <span class="mono" style="color:#38BDF8;">{stats["processing"]}</span>
                 </div>
 
                 <div style="display:flex;justify-content:space-between;
                             padding:9px 0;
                             border-bottom:1px solid rgba(226,185,59,0.12);">
                     <span>Queued</span>
-                    <span class="mono" style="color:#F6E299;">
-                        {stats["queued"]}
-                    </span>
+                    <span class="mono" style="color:#F6E299;">{stats["queued"]}</span>
                 </div>
 
-                <div style="display:flex;justify-content:space-between;
-                            padding:9px 0;">
+                <div style="display:flex;justify-content:space-between;padding:9px 0;">
                     <span>Failed</span>
-                    <span class="mono" style="color:#F87171;">
-                        {stats["failed"]}
-                    </span>
+                    <span class="mono" style="color:#F87171;">{stats["failed"]}</span>
                 </div>
             </div>
             """
@@ -1113,10 +1014,63 @@ def render_overview():
 # PAGE 2: KNOWLEDGE BASE
 # =============================================================================
 
+@st.fragment(run_every="3s")
+def render_document_registry(is_online):
+    documents, err = fetch_documents() if is_online else ([], None)
+    stats = get_status_counts(documents)
+
+    col_head, col_filter, col_btn = st.columns([3.5, 1.4, 1])
+
+    with col_head:
+        live_tag = (
+            f'<span class="badge badge-processing" '
+            f'style="margin-left:8px;">SYNCING ({stats["pending"]} ACTIVE)</span>'
+            if is_online and stats["pending"] > 0
+            else ""
+        )
+        render_html(
+            f'<div class="panel-title" style="padding-top:0.35rem;">'
+            f'Document Registry ({stats["total"]}){live_tag}</div>'
+        )
+
+    with col_filter:
+        status_filter = st.selectbox(
+            "Status Filter",
+            ["All", "Completed", "Processing", "Queued", "Failed"],
+            label_visibility="collapsed",
+        )
+
+    with col_btn:
+        if st.button("Refresh", use_container_width=True):
+            st.rerun(scope="fragment")
+
+    if err:
+        st.warning(err)
+    elif documents:
+        filtered = (
+            documents
+            if status_filter == "All"
+            else [
+                d for d in documents
+                if str(d.get("status", "")).lower() == status_filter.lower()
+            ]
+        )
+
+        if filtered:
+            sorted_docs = sorted(
+                filtered,
+                key=lambda d: str(d.get("uploaded_at", "")),
+                reverse=True,
+            )
+            render_html(build_documents_table(sorted_docs, show_sections=True))
+        else:
+            st.info(f"No documents with status '{status_filter}'.")
+    else:
+        st.info("No documents found in the registry yet.")
+
+
 def render_knowledge_base():
-
     render_html('<h1 class="page-title">Knowledge Base</h1>')
-
     render_html(
         '<div class="page-sub">Batch-upload PDF, DOCX, or TXT files into '
         'the asynchronous ingestion queue and track vector indexing.</div>'
@@ -1158,7 +1112,6 @@ def render_knowledge_base():
     )
 
     if selected_files:
-
         total_size = sum(f.size for f in selected_files)
 
         render_html(
@@ -1168,9 +1121,7 @@ def render_knowledge_base():
                 <strong style="color:#F6E299;">
                     Ready to Upload ({len(selected_files)} files)
                 </strong>
-                <span class="mono">
-                    Total Size: {format_size(total_size)}
-                </span>
+                <span class="mono">Total Size: {format_size(total_size)}</span>
             </div>
             """
         )
@@ -1181,21 +1132,16 @@ def render_knowledge_base():
                 if "." in file_obj.name
                 else "FILE"
             )
-
             render_html(
                 f"""
                 <div class="staged-row">
                     <div>
-                        <span class="type-pill">
-                            {html.escape(ext)}
-                        </span>
+                        <span class="type-pill">{html.escape(ext)}</span>
                         <strong style="margin-left:8px;">
                             {html.escape(file_obj.name)}
                         </strong>
                     </div>
-                    <span class="mono">
-                        {format_size(file_obj.size)}
-                    </span>
+                    <span class="mono">{format_size(file_obj.size)}</span>
                 </div>
                 """
             )
@@ -1224,17 +1170,10 @@ def render_knowledge_base():
                     idx / len(selected_files),
                     text=f"Uploading ({idx}/{len(selected_files)}): {file_obj.name}",
                 )
-
                 ok, msg = upload_single_document(file_obj)
-
-                logs.append({
-                    "name": file_obj.name,
-                    "ok": ok,
-                    "msg": msg
-                })
+                logs.append({"name": file_obj.name, "ok": ok, "msg": msg})
 
             progress.empty()
-
             st.session_state.upload_logs = logs
             st.session_state.uploader_version += 1
             st.rerun()
@@ -1251,14 +1190,12 @@ def render_knowledge_base():
                 if item["ok"]
                 else '<span class="badge badge-failed">FAILED</span>'
             )
-
             render_html(
                 f"""
                 <div class="staged-row">
                     <div>
                         <strong>{html.escape(item["name"])}</strong>
-                        <div style="font-size:0.78rem;color:#94A3B8;
-                                    margin-top:2px;">
+                        <div style="font-size:0.78rem;color:#94A3B8;margin-top:2px;">
                             {html.escape(item["msg"])}
                         </div>
                     </div>
@@ -1271,82 +1208,8 @@ def render_knowledge_base():
             st.session_state.upload_logs = []
             st.rerun()
 
-    st.markdown(
-        "<div style='height:1.3rem;'></div>",
-        unsafe_allow_html=True
-    )
-
-    documents, err = (
-        fetch_documents()
-        if backend_online
-        else ([], None)
-    )
-
-    stats = get_status_counts(documents)
-
-    col_head, col_filter, col_btn = st.columns([3.5, 1.4, 1])
-
-    with col_head:
-        live_tag = (
-            f'<span class="badge badge-processing" '
-            f'style="margin-left:8px;">SYNCING ({stats["pending"]} ACTIVE)</span>'
-            if backend_online and stats["pending"] > 0
-            else ""
-        )
-
-        render_html(
-            f'<div class="panel-title" style="padding-top:0.35rem;">'
-            f'Document Registry ({stats["total"]}){live_tag}</div>'
-        )
-
-    with col_filter:
-        status_filter = st.selectbox(
-            "Status Filter",
-            ["All", "Completed", "Processing", "Queued", "Failed"],
-            label_visibility="collapsed",
-        )
-
-    with col_btn:
-        if st.button("Refresh", use_container_width=True):
-            st.rerun()
-
-    if err:
-        st.warning(err)
-
-    elif documents:
-        filtered = (
-            documents
-            if status_filter == "All"
-            else [
-                d for d in documents
-                if str(d.get("status", "")).lower()
-                == status_filter.lower()
-            ]
-        )
-
-        if filtered:
-            sorted_docs = sorted(
-                filtered,
-                key=lambda d: str(d.get("uploaded_at", "")),
-                reverse=True
-            )
-
-            render_html(
-                build_documents_table(
-                    sorted_docs,
-                    show_sections=True
-                )
-            )
-
-        else:
-            st.info(f"No documents with status '{status_filter}'.")
-
-    else:
-        st.info("No documents found in the registry yet.")
-
-    if backend_online and stats["pending"] > 0:
-        time.sleep(3)
-        st.rerun()
+    st.markdown("<div style='height:1.3rem;'></div>", unsafe_allow_html=True)
+    render_document_registry(backend_online)
 
 
 # =============================================================================
@@ -1354,38 +1217,30 @@ def render_knowledge_base():
 # =============================================================================
 
 def render_ai_assistant():
-
     col_title, col_clear = st.columns([5, 1])
 
     with col_title:
-        render_html(
-            '<h1 class="page-title">VectorVault Assistant</h1>'
-        )
-
+        render_html('<h1 class="page-title">VectorVault Assistant</h1>')
         render_html(
             '<div class="page-sub">Query your indexed knowledge base. '
             'Each question is answered through Retrieval Augmented Generation.</div>'
         )
 
     with col_clear:
-        st.markdown(
-            "<div style='height:0.4rem;'></div>",
-            unsafe_allow_html=True
-        )
-
+        st.markdown("<div style='height:0.4rem;'></div>", unsafe_allow_html=True)
         if st.button("Clear Chat", use_container_width=True):
             st.session_state.chat_history = []
+            st.session_state.pending_question = None
             st.rerun()
 
     if not backend_online:
         st.error(backend_error)
 
-    if not st.session_state.chat_history:
+    if not st.session_state.chat_history and not st.session_state.pending_question:
         render_html(
             f"""
             <div class="chat-empty">
-                <div style="display:flex;justify-content:center;
-                            margin-bottom:0.8rem;">
+                <div style="display:flex;justify-content:center;margin-bottom:0.8rem;">
                     {VECTORVAULT_LOGO}
                 </div>
                 <h2 style="margin-bottom:0.4rem;color:#F6E299;">
@@ -1407,14 +1262,13 @@ def render_ai_assistant():
         ]
 
         s_cols = st.columns(2)
-
         for idx, prompt_text in enumerate(suggestions):
             with s_cols[idx % 2]:
                 if st.button(
                     prompt_text,
                     key=f"sug_{idx}",
                     use_container_width=True,
-                    disabled=not backend_online
+                    disabled=not backend_online,
                 ):
                     st.session_state.pending_question = prompt_text
                     st.rerun()
@@ -1422,7 +1276,6 @@ def render_ai_assistant():
     for msg in st.session_state.chat_history:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
-
             if msg["role"] == "assistant":
                 render_sources(msg.get("sources", []))
 
@@ -1431,43 +1284,32 @@ def render_ai_assistant():
         disabled=not backend_online,
     )
 
-    question = (
-        user_input
-        or st.session_state.pop("pending_question", None)
-    )
+    question = user_input or st.session_state.pop("pending_question", None)
 
     if question:
-        st.session_state.chat_history.append({
-            "role": "user",
-            "content": question
-        })
+        st.session_state.chat_history.append({"role": "user", "content": question})
 
         with st.chat_message("user"):
             st.markdown(question)
 
         with st.chat_message("assistant"):
-            with st.spinner(
-                "Searching VectorVault and generating answer..."
-            ):
+            with st.spinner("Searching VectorVault and generating answer..."):
                 answer, sources, err = ask_rag_question(question)
 
             if err:
                 st.error(err)
-
                 st.session_state.chat_history.append({
                     "role": "assistant",
                     "content": f"Error: {err}",
-                    "sources": []
+                    "sources": [],
                 })
-
             else:
                 st.markdown(answer)
                 render_sources(sources)
-
                 st.session_state.chat_history.append({
                     "role": "assistant",
                     "content": answer,
-                    "sources": sources
+                    "sources": sources,
                 })
 
 
@@ -1476,11 +1318,7 @@ def render_ai_assistant():
 # =============================================================================
 
 def render_evaluation():
-
-    render_html(
-        '<h1 class="page-title">RAG Performance Evaluation</h1>'
-    )
-
+    render_html('<h1 class="page-title">RAG Performance Evaluation</h1>')
     render_html(
         '<div class="page-sub">Measure the quality, relevance, and reliability '
         'of your Retrieval Augmented Generation pipeline using RAGAS metrics.</div>'
@@ -1520,57 +1358,49 @@ def render_evaluation():
         "Run RAG Evaluation",
         type="primary",
         use_container_width=True,
-        disabled=not backend_online
+        disabled=not backend_online,
     ):
         if not question.strip() or not reference_answer.strip():
             st.warning(
-                "Please enter both the evaluation question "
-                "and reference answer."
+                "Please enter both the evaluation question and reference answer."
             )
-
         else:
-            with st.spinner(
-                "Retrieving documents and calculating RAGAS metrics..."
-            ):
+            with st.spinner("Retrieving documents and calculating RAGAS metrics..."):
                 result, error = evaluate_rag(
                     question.strip(),
-                    reference_answer.strip()
+                    reference_answer.strip(),
                 )
 
             if error:
                 st.error(f"Evaluation failed: {error}")
-
             else:
                 st.session_state.eval_result = result
                 st.success("RAG evaluation completed successfully!")
-
-    # Display persisted evaluation results.
 
     result = st.session_state.eval_result
 
     if result:
         scores = result.get("evaluation", {})
-
         metric_details = [
             (
                 "Faithfulness",
                 "faithfulness",
-                "Whether the generated answer is supported by retrieved context."
+                "Whether the generated answer is supported by retrieved context.",
             ),
             (
                 "Answer Relevancy",
                 "answer_relevancy",
-                "Whether the generated answer directly addresses the question."
+                "Whether the generated answer directly addresses the question.",
             ),
             (
                 "Context Precision",
                 "context_precision",
-                "How relevant the retrieved chunks are to the query."
+                "How relevant the retrieved chunks are to the query.",
             ),
             (
                 "Context Recall",
                 "context_recall",
-                "Whether retrieved context covers the reference answer."
+                "Whether retrieved context covers the reference answer.",
             ),
         ]
 
@@ -1583,11 +1413,7 @@ def render_evaluation():
             )
 
         with col_rst:
-            st.markdown(
-                "<div style='height:0.9rem;'></div>",
-                unsafe_allow_html=True
-            )
-
+            st.markdown("<div style='height:0.9rem;'></div>", unsafe_allow_html=True)
             if st.button("Clear Results", use_container_width=True):
                 st.session_state.eval_result = None
                 st.rerun()
@@ -1596,11 +1422,9 @@ def render_evaluation():
 
         for index, (label, key, description) in enumerate(metric_details):
             raw_score = scores.get(key)
-
             try:
                 score = float(raw_score)
                 is_valid = math.isfinite(score)
-
             except (TypeError, ValueError):
                 score = 0.0
                 is_valid = False
@@ -1609,7 +1433,6 @@ def render_evaluation():
                 clamped = max(0.0, min(1.0, score))
                 display_val = f"{clamped * 100:.1f}%"
                 bar_width = clamped * 100
-
             else:
                 display_val = "N/A"
                 bar_width = 0.0
@@ -1620,33 +1443,22 @@ def render_evaluation():
                     <div class="stat-card">
                         <div class="stat-label">{label}</div>
                         <div class="stat-value">{display_val}</div>
-
                         <div class="score-bar-track">
-                            <div class="score-bar-fill"
-                                 style="width:{bar_width:.1f}%;"></div>
+                            <div class="score-bar-fill" style="width:{bar_width:.1f}%;"></div>
                         </div>
-
                         <div class="stat-hint">{description}</div>
                     </div>
                     """
                 )
 
-        st.markdown(
-            "<div style='height:1rem;'></div>",
-            unsafe_allow_html=True
-        )
+        st.markdown("<div style='height:1rem;'></div>", unsafe_allow_html=True)
 
         with st.expander("View Generated RAG Answer", expanded=True):
-            st.markdown(
-                result.get("rag_answer")
-                or "No generated answer available."
-            )
+            st.markdown(result.get("rag_answer") or "No generated answer available.")
 
         sources = result.get("sources") or []
-
         if sources:
             render_sources(sources, label="View Retrieved Sources")
-
         else:
             st.info("No retrieved sources were returned.")
 
@@ -1662,12 +1474,9 @@ def render_evaluation():
 
 if st.session_state.page == "Overview":
     render_overview()
-
 elif st.session_state.page == "Knowledge Base":
     render_knowledge_base()
-
 elif st.session_state.page == "AI Assistant":
     render_ai_assistant()
-
 elif st.session_state.page == "Evaluation":
     render_evaluation()

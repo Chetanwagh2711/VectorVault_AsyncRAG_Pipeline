@@ -15,7 +15,6 @@ import streamlit as st
 # STREAMLIT CONFIGURATION
 # =============================================================================
 
-# Must be the first Streamlit command.
 st.set_page_config(
     page_title="VectorVault | Scalable Document Intelligence",
     layout="wide",
@@ -38,15 +37,10 @@ except (KeyError, FileNotFoundError):
 
 def get_api_headers():
     """Return authentication headers for backend requests."""
-
     if not API_SECRET:
-        raise RuntimeError(
-            "API_SECRET is missing from Streamlit Secrets."
-        )
+        raise RuntimeError("API_SECRET is missing from Streamlit Secrets.")
 
-    return {
-        "X-API-Key": API_SECRET
-    }
+    return {"X-API-Key": API_SECRET}
 
 
 # =============================================================================
@@ -78,13 +72,11 @@ if "eval_result" not in st.session_state:
 
 def render_html(markup):
     """Strip leading indentation before rendering HTML."""
-
     cleaned = "\n".join(
         line.strip()
         for line in markup.splitlines()
         if line.strip()
     )
-
     st.markdown(cleaned, unsafe_allow_html=True)
 
 
@@ -148,9 +140,44 @@ html, body, .stApp, [class*="css"] {{
     display: none !important;
 }}
 
+/* FIX: Keep Streamlit header tall enough for sidebar controls. */
+
 header[data-testid="stHeader"] {{
-    background: transparent !important;
-    height: 0.5rem !important;
+    background: rgba(8, 9, 13, 0.96) !important;
+    height: 3.5rem !important;
+    min-height: 3.5rem !important;
+    visibility: visible !important;
+    display: flex !important;
+    opacity: 1 !important;
+    z-index: 999999 !important;
+}}
+
+/* FIX: Keep sidebar expand/collapse controls visible. */
+
+button[data-testid="stSidebarCollapseButton"],
+button[data-testid="stSidebarExpandButton"],
+[data-testid="stSidebarCollapsedControl"] {{
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    color: #E2B93B !important;
+    z-index: 999999 !important;
+}}
+
+[data-testid="stSidebarCollapsedControl"] button {{
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #E2B93B !important;
+    background: #0C0E14 !important;
+    border: 1px solid rgba(226,185,59,0.35) !important;
+    border-radius: 8px !important;
+}}
+
+header[data-testid="stHeader"] button {{
+    color: #E2B93B !important;
+    visibility: visible !important;
+    opacity: 1 !important;
 }}
 
 .block-container {{
@@ -188,6 +215,11 @@ header[data-testid="stHeader"] {{
 section[data-testid="stSidebar"] {{
     background-color: var(--bg-sidebar) !important;
     border-right: 1px solid var(--border-subtle) !important;
+    min-width: 250px !important;
+}}
+
+section[data-testid="stSidebar"] > div {{
+    background-color: var(--bg-sidebar) !important;
 }}
 
 section[data-testid="stSidebar"] .stButton > button {{
@@ -611,7 +643,6 @@ def check_backend_health():
             headers=get_api_headers(),
             timeout=10
         )
-
         res.raise_for_status()
         return True, None
 
@@ -629,9 +660,7 @@ def fetch_documents():
             headers=get_api_headers(),
             timeout=10
         )
-
         res.raise_for_status()
-
         return res.json().get("documents", []), None
 
     except (requests.RequestException, RuntimeError) as err:
@@ -672,7 +701,6 @@ def ask_rag_question(question):
             headers=get_api_headers(),
             timeout=90
         )
-
         res.raise_for_status()
 
         data = res.json()
@@ -689,7 +717,6 @@ def ask_rag_question(question):
 
 def evaluate_rag(question, reference_answer):
     """Send question and reference answer to RAGAS evaluation endpoint."""
-
     try:
         res = requests.post(
             f"{API_BASE_URL}/evaluate",
@@ -700,9 +727,7 @@ def evaluate_rag(question, reference_answer):
             headers=get_api_headers(),
             timeout=300
         )
-
         res.raise_for_status()
-
         return res.json(), None
 
     except (requests.RequestException, RuntimeError) as err:
@@ -716,7 +741,6 @@ def evaluate_rag(question, reference_answer):
 def format_size(num_bytes):
     if num_bytes < 1024 * 1024:
         return f"{num_bytes / 1024:.1f} KB"
-
     return f"{num_bytes / (1024 * 1024):.2f} MB"
 
 
@@ -742,7 +766,6 @@ def get_status_counts(documents):
             counts["chunks"] += int(chunks)
 
     counts["pending"] = counts["queued"] + counts["processing"]
-
     return counts
 
 
@@ -828,12 +851,10 @@ def build_documents_table(documents, show_sections=False):
 
 def render_sources(sources, label="View Sources"):
     """Safely render expandable source references."""
-
     if not sources:
         return
 
     with st.expander(f"{label} ({len(sources)})", expanded=False):
-
         for idx, src in enumerate(sources, start=1):
 
             if isinstance(src, dict):
@@ -857,11 +878,7 @@ def render_sources(sources, label="View Sources"):
                     else src.get("page_number", meta.get("page"))
                 )
 
-                page_txt = (
-                    f" · Page {page}"
-                    if page is not None
-                    else ""
-                )
+                page_txt = f" · Page {page}" if page is not None else ""
 
                 render_html(
                     f"""
@@ -1028,13 +1045,11 @@ def render_overview():
     left, right = st.columns([2, 1], gap="medium")
 
     with left:
-
         render_html(
             '<div class="panel-title">Recent Uploaded Documents</div>'
         )
 
         if documents:
-
             recent = sorted(
                 documents,
                 key=lambda d: str(d.get("uploaded_at", "")),
@@ -1050,7 +1065,6 @@ def render_overview():
             )
 
     with right:
-
         render_html(
             f"""
             <div class="panel">
@@ -1101,9 +1115,7 @@ def render_overview():
 
 def render_knowledge_base():
 
-    render_html(
-        '<h1 class="page-title">Knowledge Base</h1>'
-    )
+    render_html('<h1 class="page-title">Knowledge Base</h1>')
 
     render_html(
         '<div class="page-sub">Batch-upload PDF, DOCX, or TXT files into '
@@ -1164,7 +1176,6 @@ def render_knowledge_base():
         )
 
         for file_obj in selected_files:
-
             ext = (
                 file_obj.name.rsplit(".", 1)[-1].upper()
                 if "." in file_obj.name
@@ -1192,7 +1203,6 @@ def render_knowledge_base():
         btn_col1, btn_col2, _ = st.columns([2, 1.3, 3.5])
 
         with btn_col1:
-
             start_upload = st.button(
                 f"Upload All ({len(selected_files)})",
                 type="primary",
@@ -1201,28 +1211,15 @@ def render_knowledge_base():
             )
 
         with btn_col2:
-
-            if st.button(
-                "Clear Selection",
-                use_container_width=True
-            ):
+            if st.button("Clear Selection", use_container_width=True):
                 st.session_state.uploader_version += 1
                 st.rerun()
 
         if start_upload:
-
-            progress = st.progress(
-                0,
-                text="Initializing upload..."
-            )
-
+            progress = st.progress(0, text="Initializing upload...")
             logs = []
 
-            for idx, file_obj in enumerate(
-                selected_files,
-                start=1
-            ):
-
+            for idx, file_obj in enumerate(selected_files, start=1):
                 progress.progress(
                     idx / len(selected_files),
                     text=f"Uploading ({idx}/{len(selected_files)}): {file_obj.name}",
@@ -1240,18 +1237,15 @@ def render_knowledge_base():
 
             st.session_state.upload_logs = logs
             st.session_state.uploader_version += 1
-
             st.rerun()
 
     if st.session_state.upload_logs:
-
         render_html(
             '<div class="panel-title" style="margin-top:0.75rem;">'
             'Last Upload Batch Summary</div>'
         )
 
         for item in st.session_state.upload_logs:
-
             badge = (
                 '<span class="badge badge-queued">QUEUED</span>'
                 if item["ok"]
@@ -1293,7 +1287,6 @@ def render_knowledge_base():
     col_head, col_filter, col_btn = st.columns([3.5, 1.4, 1])
 
     with col_head:
-
         live_tag = (
             f'<span class="badge badge-processing" '
             f'style="margin-left:8px;">SYNCING ({stats["pending"]} ACTIVE)</span>'
@@ -1307,7 +1300,6 @@ def render_knowledge_base():
         )
 
     with col_filter:
-
         status_filter = st.selectbox(
             "Status Filter",
             ["All", "Completed", "Processing", "Queued", "Failed"],
@@ -1315,7 +1307,6 @@ def render_knowledge_base():
         )
 
     with col_btn:
-
         if st.button("Refresh", use_container_width=True):
             st.rerun()
 
@@ -1323,7 +1314,6 @@ def render_knowledge_base():
         st.warning(err)
 
     elif documents:
-
         filtered = (
             documents
             if status_filter == "All"
@@ -1335,7 +1325,6 @@ def render_knowledge_base():
         )
 
         if filtered:
-
             sorted_docs = sorted(
                 filtered,
                 key=lambda d: str(d.get("uploaded_at", "")),
@@ -1350,14 +1339,10 @@ def render_knowledge_base():
             )
 
         else:
-            st.info(
-                f"No documents with status '{status_filter}'."
-            )
+            st.info(f"No documents with status '{status_filter}'.")
 
     else:
-        st.info(
-            "No documents found in the registry yet."
-        )
+        st.info("No documents found in the registry yet.")
 
     if backend_online and stats["pending"] > 0:
         time.sleep(3)
@@ -1373,7 +1358,6 @@ def render_ai_assistant():
     col_title, col_clear = st.columns([5, 1])
 
     with col_title:
-
         render_html(
             '<h1 class="page-title">VectorVault Assistant</h1>'
         )
@@ -1384,16 +1368,12 @@ def render_ai_assistant():
         )
 
     with col_clear:
-
         st.markdown(
             "<div style='height:0.4rem;'></div>",
             unsafe_allow_html=True
         )
 
-        if st.button(
-            "Clear Chat",
-            use_container_width=True
-        ):
+        if st.button("Clear Chat", use_container_width=True):
             st.session_state.chat_history = []
             st.rerun()
 
@@ -1401,7 +1381,6 @@ def render_ai_assistant():
         st.error(backend_error)
 
     if not st.session_state.chat_history:
-
         render_html(
             f"""
             <div class="chat-empty">
@@ -1430,23 +1409,18 @@ def render_ai_assistant():
         s_cols = st.columns(2)
 
         for idx, prompt_text in enumerate(suggestions):
-
             with s_cols[idx % 2]:
-
                 if st.button(
                     prompt_text,
                     key=f"sug_{idx}",
                     use_container_width=True,
                     disabled=not backend_online
                 ):
-
                     st.session_state.pending_question = prompt_text
                     st.rerun()
 
     for msg in st.session_state.chat_history:
-
         with st.chat_message(msg["role"]):
-
             st.markdown(msg["content"])
 
             if msg["role"] == "assistant":
@@ -1463,7 +1437,6 @@ def render_ai_assistant():
     )
 
     if question:
-
         st.session_state.chat_history.append({
             "role": "user",
             "content": question
@@ -1473,15 +1446,12 @@ def render_ai_assistant():
             st.markdown(question)
 
         with st.chat_message("assistant"):
-
             with st.spinner(
                 "Searching VectorVault and generating answer..."
             ):
-
                 answer, sources, err = ask_rag_question(question)
 
             if err:
-
                 st.error(err)
 
                 st.session_state.chat_history.append({
@@ -1491,9 +1461,7 @@ def render_ai_assistant():
                 })
 
             else:
-
                 st.markdown(answer)
-
                 render_sources(sources)
 
                 st.session_state.chat_history.append({
@@ -1554,45 +1522,33 @@ def render_evaluation():
         use_container_width=True,
         disabled=not backend_online
     ):
-
         if not question.strip() or not reference_answer.strip():
-
             st.warning(
                 "Please enter both the evaluation question "
                 "and reference answer."
             )
 
         else:
-
             with st.spinner(
                 "Retrieving documents and calculating RAGAS metrics..."
             ):
-
                 result, error = evaluate_rag(
                     question.strip(),
                     reference_answer.strip()
                 )
 
             if error:
-
-                st.error(
-                    f"Evaluation failed: {error}"
-                )
+                st.error(f"Evaluation failed: {error}")
 
             else:
-
                 st.session_state.eval_result = result
-
-                st.success(
-                    "RAG evaluation completed successfully!"
-                )
+                st.success("RAG evaluation completed successfully!")
 
     # Display persisted evaluation results.
 
     result = st.session_state.eval_result
 
     if result:
-
         scores = result.get("evaluation", {})
 
         metric_details = [
@@ -1621,59 +1577,44 @@ def render_evaluation():
         col_hdr, col_rst = st.columns([5, 1])
 
         with col_hdr:
-
             render_html(
                 '<div class="panel-title" style="margin-top:1.25rem;">'
                 'Evaluation Results</div>'
             )
 
         with col_rst:
-
             st.markdown(
                 "<div style='height:0.9rem;'></div>",
                 unsafe_allow_html=True
             )
 
-            if st.button(
-                "Clear Results",
-                use_container_width=True
-            ):
-
+            if st.button("Clear Results", use_container_width=True):
                 st.session_state.eval_result = None
                 st.rerun()
 
         columns = st.columns(4)
 
-        for index, (label, key, description) in enumerate(
-            metric_details
-        ):
-
+        for index, (label, key, description) in enumerate(metric_details):
             raw_score = scores.get(key)
 
             try:
-
                 score = float(raw_score)
                 is_valid = math.isfinite(score)
 
             except (TypeError, ValueError):
-
                 score = 0.0
                 is_valid = False
 
             if is_valid:
-
                 clamped = max(0.0, min(1.0, score))
-
                 display_val = f"{clamped * 100:.1f}%"
                 bar_width = clamped * 100
 
             else:
-
                 display_val = "N/A"
                 bar_width = 0.0
 
             with columns[index]:
-
                 render_html(
                     f"""
                     <div class="stat-card">
@@ -1695,11 +1636,7 @@ def render_evaluation():
             unsafe_allow_html=True
         )
 
-        with st.expander(
-            "View Generated RAG Answer",
-            expanded=True
-        ):
-
+        with st.expander("View Generated RAG Answer", expanded=True):
             st.markdown(
                 result.get("rag_answer")
                 or "No generated answer available."
@@ -1708,17 +1645,10 @@ def render_evaluation():
         sources = result.get("sources") or []
 
         if sources:
-
-            render_sources(
-                sources,
-                label="View Retrieved Sources"
-            )
+            render_sources(sources, label="View Retrieved Sources")
 
         else:
-
-            st.info(
-                "No retrieved sources were returned."
-            )
+            st.info("No retrieved sources were returned.")
 
         st.caption(
             "RAGAS scores are automated evaluation indicators "
@@ -1731,17 +1661,13 @@ def render_evaluation():
 # =============================================================================
 
 if st.session_state.page == "Overview":
-
     render_overview()
 
 elif st.session_state.page == "Knowledge Base":
-
     render_knowledge_base()
 
 elif st.session_state.page == "AI Assistant":
-
     render_ai_assistant()
 
 elif st.session_state.page == "Evaluation":
-
     render_evaluation()
